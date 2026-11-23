@@ -25,9 +25,22 @@ router.get("/", async (req, res) => {
 });
 
 // CREATE QR code record
+
 router.post("/", async (req, res) => {
   try {
-    const { url, title } = req.body;
+    const { url, title, settings = {} } = req.body;
+
+    const {
+      foregroundColor = "#000000",
+      backgroundColor = "#FFFFFF",
+      dotStyle = "square",
+      cornerSquareStyle = "square",
+      cornerDotStyle = "square",
+      centerImageType = "none",
+      centerIcon = "",
+      logoName = "",
+      iconColor = "#000000",
+    } = settings;
 
     if (!url || typeof url !== "string") {
       return res.status(400).json({
@@ -43,7 +56,14 @@ router.post("/", async (req, res) => {
     }
 
     try {
-      new URL(normalizedUrl);
+      const parsedUrl = new URL(normalizedUrl);
+
+      if (
+        !["http:", "https:"].includes(parsedUrl.protocol) ||
+        !parsedUrl.hostname.includes(".")
+      ) {
+        throw new Error("Invalid URL");
+      }
     } catch {
       return res.status(400).json({
         success: false,
@@ -55,6 +75,17 @@ router.post("/", async (req, res) => {
       userId: req.user._id,
       url: normalizedUrl,
       title: title || "",
+      settings: {
+        foregroundColor,
+        backgroundColor,
+        dotStyle,
+        cornerSquareStyle,
+        cornerDotStyle,
+        centerImageType,
+        centerIcon,
+        logoName,
+        iconColor,
+      },
     });
 
     res.status(201).json({
@@ -70,6 +101,7 @@ router.post("/", async (req, res) => {
     });
   }
 });
+
 
 // DELETE one QR code
 router.delete("/:id", async (req, res) => {
