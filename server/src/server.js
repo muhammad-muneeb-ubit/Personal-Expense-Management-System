@@ -19,10 +19,29 @@ const qrCodeRoutes = require("./routes/qrCodes");
 const app = express();
 app.disable('x-powered-by');
 if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
-const allowedOrigins = (process.env.CLIENT_ORIGIN || 'https://personal-expense-management-system-liard.vercel.app' || 'http://localhost:5173' || 'http://localhost:5174').split(',').map(x => x.trim());
-// const allowedOrigins = ('http://localhost:5173').split(',').map(x => x.trim());
+// const allowedOrigins = 'http://localhost:5173' || 'https://personal-expense-management-system-liard.vercel.app' 
+// const allowedOrigins = (process.env.CLIENT_ORIGIN || 'https://personal-expense-management-system-liard.vercel.app' || 'http://localhost:5173' || 'http://localhost:5174').split(',').map(x => x.trim());
+const allowedOrigins = [
+    "http://localhost:5173",
+    "http://localhost:3000",
+    "https://personal-expense-management-system-mote.onrender.com",
+     'https://personal-expense-management-system-liard.vercel.app'
+];
+
+app.use(cors({
+    origin: function (origin, callback) {
+        // Allow requests without an Origin header (e.g. Postman)
+        if (!origin || allowedOrigins.includes(origin)) {
+            return callback(null, true);
+        }
+
+        return callback(new Error("Not allowed by CORS"));
+    },
+    credentials: true
+}));
 app.use(helmet());
-app.use(cors({ origin(origin, callback) { if (!origin || allowedOrigins.includes(origin)) return callback(null, true); return callback(new Error('Origin is not allowed by CORS.')); }, credentials: true }));
+// app.use(cors({ origin(origin, callback) { if (!origin || allowedOrigins.includes(origin)) return callback(null, true); return callback(new Error('Origin is not allowed by CORS.')); }, credentials: true }));
+
 app.use(express.json({ limit: '30kb' }));
 app.use(cookieParser());
 
