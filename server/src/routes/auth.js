@@ -6,7 +6,19 @@ const Category = require('../models/Category');
 const RefreshSession = require('../models/RefreshSession');
 const OneTimeToken = require('../models/OneTimeToken');
 const requireAuth = require('../middleware/auth');
-const { hashToken, accessToken, createRefreshSession, cookieOptions } = require('../utils/tokens'); const rateLimit = require('express-rate-limit');
+const { hashToken, accessToken, createRefreshSession, cookieOptions } = require('../utils/tokens');
+const { validatePocketwiseCode, generatePqsiLookupHash, generatePqsiCodeHash, verifyPqsiCode } = require('../utils/pqsi');
+const rateLimit = require('express-rate-limit');
+
+const pqsiLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    message: 'Too many sign-in attempts. Please try again after 15 minutes.'
+  }
+});
 
 const passwordRecoveryLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -25,6 +37,7 @@ function safeUser(user) {
     name: user.name,
     email: user.email,
     currency: user.currency,
+    pqsiEnabled: Boolean(user.pqsiEnabled),
   };
 }
 
@@ -76,8 +89,26 @@ router.post('/register', async (req, res, next) => {
     if (name.length < 2 || name.length > 70) return res.status(400).json({ message: 'Name must be between 2 and 70 characters.' });
     if (!validEmail(email)) return res.status(400).json({ message: 'Enter a valid email address.' });
     if (password.length < 10 || !/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password)) return res.status(400).json({ message: 'Password must be at least 10 characters and include uppercase, lowercase and a number.' });
+    const pocketwiseCode = req.body.pocketwiseCode;
+    const codeValidation = validatePocketwiseCode(pocketwiseCode);
+    if (!codeValidation.valid) {
+      return res.status(400).json({ message: codeValidation.message });
+    }
+    const pqsiLookupHash = generatePqsiLookupHash(pocketwiseCode);
+    if (await User.exists({ pqsiLookupHash })) {
+      return res.status(409).json({ message: 'An account with this PocketWise Code already exists.' });
+    }
+    const pqsiCodeHash = await generatePqsiCodeHash(pocketwiseCode);
     if (await User.exists({ email })) return res.status(409).json({ message: 'An account with this email already exists.' });
-    const user = await User.create({ name, email, dateOfBirth, passwordHash: await bcrypt.hash(password, 12) });
+    const user = await User.create({
+      name,
+      email,
+      dateOfBirth,
+      passwordHash: await bcrypt.hash(password, 12),
+      pqsiLookupHash,
+      pqsiCodeHash,
+      pqsiEnabled: true
+    });
     const defaults = [
       ['Food & Dining', '#7770f5', 'utensils'], ['Transport', '#26b6a6', 'car'], ['Shopping', '#f4a340', 'shopping-bag'],
       ['Bills & Utilities', '#ed7194', 'house'], ['Health', '#48a9e6', 'heart-pulse'], ['Education', '#9b7bea', 'graduation-cap'], ['Other', '#9297a8', 'tag'],
@@ -85,7 +116,17 @@ router.post('/register', async (req, res, next) => {
     await Category.insertMany(defaults.map(([categoryName, color, icon]) => ({ userId: user._id, name: categoryName, color, icon })));
     const session = await startSession(user, req, res);
     res.status(201).json({ ...session, message: 'Account created successfully.' });
-  } catch (error) { next(error); }
+  } catch (error) {
+    if (error.code === 11000) {
+      if (error.keyPattern?.pqsiLookupHash || (error.message && error.message.includes('pqsiLookupHash'))) {
+        return res.status(409).json({ message: 'An account with this PocketWise Code already exists.' });
+      }
+      if (error.keyPattern?.email || (error.message && error.message.includes('email'))) {
+        return res.status(409).json({ message: 'An account with this email already exists.' });
+      }
+    }
+    next(error);
+  }
 });
 
 router.post('/login', async (req, res, next) => {
@@ -97,6 +138,32 @@ router.post('/login', async (req, res, next) => {
     const session = await startSession(user, req, res);
     res.json(session);
   } catch (error) { next(error); }
+});
+
+router.post('/login-pqsi', pqsiLoginLimiter, async (req, res, next) => {
+  try {
+    const code = req.body.pocketwiseCode;
+    const validation = validatePocketwiseCode(code);
+    if (!validation.valid) {
+      return res.status(401).json({ message: 'Invalid PocketWise Code.' });
+    }
+
+    const pqsiLookupHash = generatePqsiLookupHash(code);
+    const user = await User.findOne({ pqsiLookupHash, pqsiEnabled: true }).select('+pqsiCodeHash +passwordHash');
+    if (!user) {
+      return res.status(401).json({ message: 'Invalid PocketWise Code.' });
+    }
+
+    const isMatch = await verifyPqsiCode(code, user.pqsiCodeHash);
+    if (!isMatch) {
+      return res.status(401).json({ message: 'Invalid PocketWise Code.' });
+    }
+
+    const session = await startSession(user, req, res);
+    res.json(session);
+  } catch (error) {
+    next(error);
+  }
 });
 
 router.post('/refresh', requireTrustedOrigin, async (req, res, next) => {

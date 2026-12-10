@@ -73,5 +73,13 @@ if (!process.env.JWT_ACCESS_SECRET || process.env.JWT_ACCESS_SECRET.length < 32)
   console.error('JWT_ACCESS_SECRET is missing or too short. Set a random secret of at least 32 characters in server/.env.');
   process.exit(1);
 }
+if (!process.env.PQSI_HMAC_SECRET || process.env.PQSI_HMAC_SECRET.length < 32) {
+  if (process.env.NODE_ENV === 'production') {
+    console.error('PQSI_HMAC_SECRET is missing or too short. Set a random secret of at least 32 characters in server/.env.');
+    process.exit(1);
+  } else {
+    console.warn('PQSI_HMAC_SECRET is not set or too short. Using development fallback secret.');
+  }
+}
 connectDB().then(() => app.listen(port, () => console.log(`Pocketwise API running at http://localhost:${port}`)))
   .catch(error => { console.error('Could not start API:', error.message); process.exit(1); });

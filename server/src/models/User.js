@@ -29,8 +29,24 @@ const userSchema = new mongoose.Schema({
     type: String,
     enum: ['PKR', 'USD', 'EUR', 'GBP'],
     default: 'PKR'
+  },
+  pqsiLookupHash: {
+    type: String,
+    select: false,
+    default: null
+  },
+  pqsiCodeHash: {
+    type: String,
+    select: false,
+    default: null
+  },
+  pqsiEnabled: {
+    type: Boolean,
+    default: false
   }
 }, { timestamps: true });
+
+userSchema.index({ pqsiLookupHash: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model('User', userSchema);
  

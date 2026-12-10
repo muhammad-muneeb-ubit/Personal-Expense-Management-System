@@ -1448,6 +1448,37 @@ button:disabled {
     width: min(100%, 390px)
 }
 
+.auth-method-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 20px;
+    background: #f1f3f9;
+    padding: 4px;
+    border-radius: 9px;
+}
+
+.auth-method-tab {
+    flex: 1;
+    padding: 8px 12px;
+    font-size: 11px;
+    font-weight: 650;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #7d8296;
+    transition: all .15s ease;
+}
+
+.auth-method-tab.active {
+    background: #fff;
+    color: #292a40;
+    box-shadow: 0 1px 3px #1a1e3612;
+}
+
+.auth-method-tab:hover:not(.active) {
+    color: #4b4e63;
+}
+
 .auth-card-heading {
     margin-bottom: 26px
 }

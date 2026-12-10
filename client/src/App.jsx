@@ -113,13 +113,16 @@ function Modal({ title, subtitle, onClose, children }) {
 function AuthScreen({ onAuthenticated, notify }) {
   const navigate = useNavigate();
   const [mode, setMode] = useState('login');
+  const [loginMethod, setLoginMethod] = useState('email'); // 'email' | 'pqsi'
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showCode, setShowCode] = useState(false);
   const [form, setForm] = useState({
     name: '',
     email: '',
     dateOfBirth: '',
     password: '',
+    pocketwiseCode: '',
   });
   const [error, setError] = useState('');
 
@@ -132,16 +135,39 @@ function AuthScreen({ onAuthenticated, notify }) {
     setError('');
 
     try {
-      const endpoint = mode === 'register' ? '/auth/register' : '/auth/login';
+      let endpoint = '/auth/login';
+      let payload = {};
+
+      if (mode === 'register') {
+        const code = form.pocketwiseCode;
+        if (!code || code.length < 5 || code.length > 16) {
+          setError('PocketWise Code must be between 5 and 16 characters.');
+          setBusy(false);
+          return;
+        }
+        endpoint = '/auth/register';
+        payload = form;
+      } else if (loginMethod === 'pqsi') {
+        const code = form.pocketwiseCode;
+        if (!code || code.length < 5 || code.length > 16) {
+          setError('PocketWise Code must be between 5 and 16 characters.');
+          setBusy(false);
+          return;
+        }
+        endpoint = '/auth/login-pqsi';
+        payload = { pocketwiseCode: code };
+      } else {
+        endpoint = '/auth/login';
+        payload = {
+          email: form.email,
+          password: form.password,
+        };
+      }
+
       const data = await apiRequest(endpoint, {
         method: 'POST',
         auth: false,
-        body: JSON.stringify(mode === 'register'
-          ? form
-          : {
-            email: form.email,
-            password: form.password,
-          }),
+        body: JSON.stringify(payload),
       });
 
       setAccessToken(data.accessToken);
@@ -217,8 +243,33 @@ function AuthScreen({ onAuthenticated, notify }) {
             </p>
           </div>
 
+          {mode === 'login' && (
+            <div className="auth-method-tabs">
+              <button
+                type="button"
+                className={`auth-method-tab ${loginMethod === 'email' ? 'active' : ''}`}
+                onClick={() => {
+                  setLoginMethod('email');
+                  setError('');
+                }}
+              >
+                Email & Password
+              </button>
+              <button
+                type="button"
+                className={`auth-method-tab ${loginMethod === 'pqsi' ? 'active' : ''}`}
+                onClick={() => {
+                  setLoginMethod('pqsi');
+                  setError('');
+                }}
+              >
+                PocketWise Code
+              </button>
+            </div>
+          )}
+
           <form onSubmit={submit} className="stack-form">
-            {mode === 'register' && (
+            {mode === 'register' ? (
               <>
                 <Field label="Full name">
                   <input
@@ -244,53 +295,129 @@ function AuthScreen({ onAuthenticated, notify }) {
                   />
                   <small>Used to verify your identity if you forget your password.</small>
                 </Field>
+
+                <Field label="Email address">
+                  <input
+                    name="email"
+                    type="email"
+                    value={form.email}
+                    onChange={update}
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    required
+                  />
+                </Field>
+
+                <Field label="Password">
+                  <div className="password-wrap">
+                    <input
+                      name="password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={form.password}
+                      onChange={update}
+                      placeholder="At least 10 characters"
+                      autoComplete="new-password"
+                      required
+                      minLength={10}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  </div>
+                  <small>
+                    Use at least 10 characters with uppercase, lowercase and a number.
+                  </small>
+                </Field>
+
+                <Field label="PocketWise Code">
+                  <div className="password-wrap">
+                    <input
+                      name="pocketwiseCode"
+                      type={showCode ? 'text' : 'password'}
+                      value={form.pocketwiseCode}
+                      onChange={update}
+                      placeholder="5 to 16 characters"
+                      autoComplete="off"
+                      required
+                      minLength={5}
+                      maxLength={16}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCode(!showCode)}
+                      title={showCode ? 'Hide code' : 'Show code'}
+                    >
+                      {showCode ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  </div>
+                  <small>
+                    Unique 5–16 character code for fast sign-in without password.
+                  </small>
+                </Field>
+              </>
+            ) : loginMethod === 'pqsi' ? (
+              <Field label="PocketWise Code">
+                <div className="password-wrap">
+                  <input
+                    name="pocketwiseCode"
+                    type={showCode ? 'text' : 'password'}
+                    value={form.pocketwiseCode}
+                    onChange={update}
+                    placeholder="Enter your 5–16 character code"
+                    autoComplete="off"
+                    required
+                    minLength={5}
+                    maxLength={16}
+                    autoFocus
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCode(!showCode)}
+                    title={showCode ? 'Hide code' : 'Show code'}
+                  >
+                    {showCode ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+                <small>Sign in quickly with your personal unique code.</small>
+              </Field>
+            ) : (
+              <>
+                <Field label="Email address">
+                  <input
+                    name="email"
+                    type="email"
+                    value={form.email}
+                    onChange={update}
+                    placeholder="you@example.com"
+                    autoComplete="email"
+                    required
+                  />
+                </Field>
+
+                <Field label="Password">
+                  <div className="password-wrap">
+                    <input
+                      name="password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={form.password}
+                      onChange={update}
+                      placeholder="Enter your password"
+                      autoComplete="current-password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                    >
+                      {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  </div>
+                </Field>
               </>
             )}
-
-            <Field label="Email address">
-              <input
-                name="email"
-                type="email"
-                value={form.email}
-                onChange={update}
-                placeholder="you@example.com"
-                autoComplete="email"
-                required
-              />
-            </Field>
-
-            <Field label="Password">
-              <div className="password-wrap">
-                <input
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={form.password}
-                  onChange={update}
-                  placeholder={
-                    mode === 'register'
-                      ? 'At least 10 characters'
-                      : 'Enter your password'
-                  }
-                  autoComplete={
-                    mode === 'register' ? 'new-password' : 'current-password'
-                  }
-                  required
-                  minLength={mode === 'register' ? 10 : 1}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                >
-                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
-                </button>
-              </div>
-
-              {mode === 'register' && (
-                <small>
-                  Use at least 10 characters with uppercase, lowercase and a number.
-                </small>
-              )}
-            </Field>
 
             {error && (
               <div className="inline-error">
@@ -304,18 +431,33 @@ function AuthScreen({ onAuthenticated, notify }) {
                 ? 'Please wait…'
                 : mode === 'register'
                   ? 'Create account'
-                  : 'Sign in'}{' '}
+                  : loginMethod === 'pqsi'
+                    ? 'Sign in with Code'
+                    : 'Sign in'}{' '}
               <ArrowUpRight size={16} />
             </Button>
           </form>
 
-          {mode === 'login' && (
+          {mode === 'login' && loginMethod === 'email' && (
             <button
               type="button"
               className="text-button forgot-button"
               onClick={() => navigate('/forgot-password')}
             >
               Forgot password?
+            </button>
+          )}
+
+          {mode === 'login' && loginMethod === 'pqsi' && (
+            <button
+              type="button"
+              className="text-button forgot-button"
+              onClick={() => {
+                setLoginMethod('email');
+                navigate('/forgot-password');
+              }}
+            >
+              Forgot PocketWise Code? Use Email & Password
             </button>
           )}
 
@@ -1402,7 +1544,7 @@ function ReportsPage({ report, currency, year, setYear }) {
   );
 }
 
-function SettingsPage({ user, onProfileSave, onPasswordChange, notify }) {
+function SettingsPage({ user, onProfileSave, onPasswordChange, notify, onPqsiChange }) {
   const [name, setName] = useState(user.name);
   const [currency, setCurrency] = useState(user.currency || 'PKR');
   const [busy, setBusy] = useState(false);
@@ -1411,6 +1553,54 @@ function SettingsPage({ user, onProfileSave, onPasswordChange, notify }) {
     newPassword: '',
   });
   const [passwordBusy, setPasswordBusy] = useState(false);
+
+  const [pqsiCode, setPqsiCode] = useState({
+    code: '',
+    confirmCode: '',
+  });
+  const [pqsiBusy, setPqsiBusy] = useState(false);
+  const [showPqsiCode, setShowPqsiCode] = useState(false);
+  const [pqsiEnabled, setPqsiEnabled] = useState(Boolean(user.pqsiEnabled));
+
+  useEffect(() => {
+    apiRequest('/settings/pqsi-status')
+      .then((res) => {
+        if (typeof res?.enabled === 'boolean') {
+          setPqsiEnabled(res.enabled);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  async function savePqsi(e) {
+    e.preventDefault();
+    if (pqsiCode.code !== pqsiCode.confirmCode) {
+      notify('PocketWise Codes do not match.', 'error');
+      return;
+    }
+    if (pqsiCode.code.length < 5 || pqsiCode.code.length > 16) {
+      notify('PocketWise Code must be between 5 and 16 characters.', 'error');
+      return;
+    }
+    setPqsiBusy(true);
+    try {
+      const data = await apiRequest('/settings/pocketwise-code', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          code: pqsiCode.code,
+          confirmCode: pqsiCode.confirmCode,
+        }),
+      });
+      setPqsiCode({ code: '', confirmCode: '' });
+      setPqsiEnabled(true);
+      notify(data.message || 'PocketWise Code updated successfully.');
+      if (onPqsiChange) onPqsiChange(true);
+    } catch (err) {
+      notify(err.message, 'error');
+    } finally {
+      setPqsiBusy(false);
+    }
+  }
 
   async function save(e) {
     e.preventDefault();
@@ -1490,6 +1680,67 @@ function SettingsPage({ user, onProfileSave, onPasswordChange, notify }) {
         </section>
 
         <div className="settings-right">
+          <section className="panel">
+            <div className="panel-heading">
+              <div>
+                <h2>PocketWise Quick Sign-In (PQSI)</h2>
+                <p>
+                  {pqsiEnabled
+                    ? 'Your Quick Sign-In code is active. Set a new code below to replace it.'
+                    : 'Set up a unique 5–16 character code to sign in without email or password.'}
+                </p>
+              </div>
+            </div>
+
+            <form className="stack-form" onSubmit={savePqsi}>
+              <Field label="New PocketWise Code">
+                <div className="password-wrap">
+                  <input
+                    type={showPqsiCode ? 'text' : 'password'}
+                    required
+                    minLength="5"
+                    maxLength="16"
+                    placeholder="5 to 16 characters"
+                    value={pqsiCode.code}
+                    onChange={(e) =>
+                      setPqsiCode({ ...pqsiCode, code: e.target.value })
+                    }
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPqsiCode(!showPqsiCode)}
+                    title={showPqsiCode ? 'Hide code' : 'Show code'}
+                  >
+                    {showPqsiCode ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+                <small>Case-sensitive, 5–16 characters. Stored securely.</small>
+              </Field>
+
+              <Field label="Confirm New PocketWise Code">
+                <input
+                  type={showPqsiCode ? 'text' : 'password'}
+                  required
+                  minLength="5"
+                  maxLength="16"
+                  placeholder="Re-enter new code"
+                  value={pqsiCode.confirmCode}
+                  onChange={(e) =>
+                    setPqsiCode({ ...pqsiCode, confirmCode: e.target.value })
+                  }
+                />
+              </Field>
+
+              <Button disabled={pqsiBusy}>
+                {pqsiBusy
+                  ? 'Saving…'
+                  : pqsiEnabled
+                    ? 'Update PocketWise Code'
+                    : 'Save PocketWise Code'}
+              </Button>
+            </form>
+          </section>
+
           <section className="panel">
             <div className="panel-heading">
               <div>
@@ -2155,6 +2406,9 @@ export default function App() {
                 onProfileSave={saveProfile}
                 onPasswordChange={changePassword}
                 notify={notify}
+                onPqsiChange={(enabled) =>
+                  setUser((u) => (u ? { ...u, pqsiEnabled: enabled } : u))
+                }
               />
             }
           />
