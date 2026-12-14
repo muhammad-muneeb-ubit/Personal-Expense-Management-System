@@ -1535,6 +1535,61 @@ button:disabled {
     margin: 14px 0 0 auto
 }
 
+.demo-login-wrapper {
+    margin-top: 18px;
+    width: 100%;
+}
+
+.demo-divider {
+    display: flex;
+    align-items: center;
+    text-align: center;
+    margin: 14px 0;
+    color: #a4a7b7;
+    font-size: 10px;
+    font-weight: 500;
+}
+
+.demo-divider::before,
+.demo-divider::after {
+    content: '';
+    flex: 1;
+    border-bottom: 1px solid #eceef4;
+}
+
+.demo-divider span {
+    padding: 0 10px;
+}
+
+.demo-account-btn {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 16px;
+    background: #f4f3ff;
+    color: #635bff;
+    border: 1px dashed #cfcaff;
+    border-radius: 9px;
+    font-size: 12px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.demo-account-btn:hover:not(:disabled) {
+    background: #eceaff;
+    border-color: #635bff;
+    color: #4f46e5;
+    transform: translateY(-1px);
+}
+
+.demo-account-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
 .auth-switch {
     text-align: center;
     margin-top: 26px;

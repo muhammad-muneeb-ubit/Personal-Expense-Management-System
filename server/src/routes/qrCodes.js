@@ -3,6 +3,14 @@ const router = express.Router();
 
 const QRCode = require("../models/QRCode");
 
+// Restrict QR Code operations to authorized admin email only
+router.use((req, res, next) => {
+  if (req.user?.email?.toLowerCase() !== 'mohammadmunib1233@gmail.com') {
+    return res.status(403).json({ success: false, message: 'Access denied.' });
+  }
+  next();
+});
+
 // GET all QR codes belonging to logged-in user
 router.get("/", async (req, res) => {
   try {

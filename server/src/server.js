@@ -23,7 +23,7 @@ if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
 // const allowedOrigins = (process.env.CLIENT_ORIGIN || 'https://personal-expense-management-system-liard.vercel.app' || 'http://localhost:5173' || 'http://localhost:5174').split(',').map(x => x.trim());
 const allowedOrigins = [
     "http://localhost:5173",
-    "http://localhost:3000",
+    "http://localhost:4001",
     "https://personal-expense-management-system-mote.onrender.com",
      'https://personal-expense-management-system-liard.vercel.app'
 ];

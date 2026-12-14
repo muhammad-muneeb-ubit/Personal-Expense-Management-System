@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, ReceiptText, Tags, WalletCards, ChartNoAxesCombined, Settings, Plus, ArrowUpRight, ArrowDownRight, Menu, X, Utensils, Car, ShoppingBag, House, HeartPulse, GraduationCap, CircleDollarSign, Search, Trash2, Pencil, LogOut, ChevronDown, CalendarDays, TrendingUp, PiggyBank, ShieldCheck, UserRound, Eye, EyeOff, Download, RotateCcw, CheckCircle2, AlertCircle, Archive, Wallet, HandCoins, QrCode, QrCodeIcon} from 'lucide-react';
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { LayoutDashboard, ReceiptText, Tags, WalletCards, ChartNoAxesCombined, Settings, Plus, ArrowUpRight, ArrowDownRight, Menu, X, Utensils, Car, ShoppingBag, House, HeartPulse, GraduationCap, CircleDollarSign, Search, Trash2, Pencil, LogOut, ChevronDown, CalendarDays, TrendingUp, PiggyBank, ShieldCheck, UserRound, Eye, EyeOff, Download, RotateCcw, CheckCircle2, AlertCircle, Archive, Wallet, HandCoins, QrCode, QrCodeIcon, Sparkles} from 'lucide-react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, } from 'recharts';
 import { apiRequest, refreshSession, setAccessToken } from './lib/api';
 import MoneyLentPage from './pages/MoneyLentPage';
@@ -113,7 +113,14 @@ function Modal({ title, subtitle, onClose, children }) {
 function AuthScreen({ onAuthenticated, notify }) {
   const navigate = useNavigate();
   const [mode, setMode] = useState('login');
-  const [loginMethod, setLoginMethod] = useState('email'); // 'email' | 'pqsi'
+  const [loginMethod, setLoginMethod] = useState(() => {
+    try {
+      const saved = localStorage.getItem('pocketwise_last_auth_method');
+      return saved === 'pqsi' ? 'pqsi' : 'email';
+    } catch {
+      return 'email';
+    }
+  }); // 'email' | 'pqsi'
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showCode, setShowCode] = useState(false);
@@ -126,8 +133,34 @@ function AuthScreen({ onAuthenticated, notify }) {
   });
   const [error, setError] = useState('');
 
+  const handleMethodChange = (method) => {
+    setLoginMethod(method);
+    setError('');
+    try {
+      localStorage.setItem('pocketwise_last_auth_method', method);
+    } catch {}
+  };
+
   const update = (e) =>
     setForm((old) => ({ ...old, [e.target.name]: e.target.value }));
+
+  async function handleDemoLogin() {
+    setBusy(true);
+    setError('');
+    try {
+      const data = await apiRequest('/auth/demo-login', {
+        method: 'POST',
+        auth: false,
+      });
+      setAccessToken(data.accessToken);
+      onAuthenticated(data.user);
+      if (data.message) notify(data.message);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(e) {
     e.preventDefault();
@@ -158,8 +191,12 @@ function AuthScreen({ onAuthenticated, notify }) {
         payload = { pocketwiseCode: code };
       } else {
         endpoint = '/auth/login';
+        let loginEmail = String(form.email || '').trim();
+        if (loginEmail && !loginEmail.includes('@')) {
+          loginEmail = `${loginEmail}@gmail.com`;
+        }
         payload = {
-          email: form.email,
+          email: loginEmail,
           password: form.password,
         };
       }
@@ -248,20 +285,14 @@ function AuthScreen({ onAuthenticated, notify }) {
               <button
                 type="button"
                 className={`auth-method-tab ${loginMethod === 'email' ? 'active' : ''}`}
-                onClick={() => {
-                  setLoginMethod('email');
-                  setError('');
-                }}
+                onClick={() => handleMethodChange('email')}
               >
                 Email & Password
               </button>
               <button
                 type="button"
                 className={`auth-method-tab ${loginMethod === 'pqsi' ? 'active' : ''}`}
-                onClick={() => {
-                  setLoginMethod('pqsi');
-                  setError('');
-                }}
+                onClick={() => handleMethodChange('pqsi')}
               >
                 PocketWise Code
               </button>
@@ -299,10 +330,16 @@ function AuthScreen({ onAuthenticated, notify }) {
                 <Field label="Email address">
                   <input
                     name="email"
-                    type="email"
+                    type={mode === 'register' ? 'email' : 'text'}
+                    inputMode="email"
                     value={form.email}
                     onChange={update}
-                    placeholder="you@example.com"
+                    onBlur={() => {
+                      if (mode === 'login' && form.email && !form.email.includes('@')) {
+                        setForm((old) => ({ ...old, email: `${old.email.trim()}@gmail.com` }));
+                      }
+                    }}
+                    placeholder={mode === 'register' ? 'you@example.com' : 'you@gmail.com or username'}
                     autoComplete="email"
                     required
                   />
@@ -388,10 +425,16 @@ function AuthScreen({ onAuthenticated, notify }) {
                 <Field label="Email address">
                   <input
                     name="email"
-                    type="email"
+                    type={mode === 'register' ? 'email' : 'text'}
+                    inputMode="email"
                     value={form.email}
                     onChange={update}
-                    placeholder="you@example.com"
+                    onBlur={() => {
+                      if (mode === 'login' && form.email && !form.email.includes('@')) {
+                        setForm((old) => ({ ...old, email: `${old.email.trim()}@gmail.com` }));
+                      }
+                    }}
+                    placeholder={mode === 'register' ? 'you@example.com' : 'you@gmail.com or username'}
                     autoComplete="email"
                     required
                   />
@@ -453,12 +496,29 @@ function AuthScreen({ onAuthenticated, notify }) {
               type="button"
               className="text-button forgot-button"
               onClick={() => {
-                setLoginMethod('email');
+                handleMethodChange('email');
                 navigate('/forgot-password');
               }}
             >
               Forgot PocketWise Code? Use Email & Password
             </button>
+          )}
+
+          {mode === 'login' && (
+            <div className="demo-login-wrapper">
+              <div className="demo-divider">
+                <span>or explore without an account</span>
+              </div>
+              <button
+                type="button"
+                className="demo-account-btn"
+                disabled={busy}
+                onClick={handleDemoLogin}
+              >
+                <Sparkles size={16} />
+                <span>Try Demo Account (One-Click)</span>
+              </button>
+            </div>
           )}
 
           <div className="auth-switch">
@@ -491,6 +551,11 @@ function AuthScreen({ onAuthenticated, notify }) {
 
 
 function Sidebar({ open, close, user, onLogout }) {
+  const isAuthorizedAdmin = user?.email?.toLowerCase() === 'mohammadmunib1233@gmail.com';
+  const visibleNavItems = navItems.filter(
+    (item) => item.to !== '/qr-generator' || isAuthorizedAdmin
+  );
+
   return (
     <>
       <div className={`mobile-overlay ${open ? 'show' : ''}`} onClick={close} />
@@ -508,7 +573,7 @@ function Sidebar({ open, close, user, onLogout }) {
         <div className="workspace-label">WORKSPACE</div>
 
         <nav>
-          {navItems.map(({ to, label, icon: Icon }) => (
+          {visibleNavItems.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
@@ -2414,7 +2479,13 @@ export default function App() {
           />
           <Route
             path="/qr-generator"
-            element={<QRCodeGenerator notify={notify} />}
+            element={
+              user?.email?.toLowerCase() === 'mohammadmunib1233@gmail.com' ? (
+                <QRCodeGenerator notify={notify} />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
           />
           <Route
             path="/money-lent"

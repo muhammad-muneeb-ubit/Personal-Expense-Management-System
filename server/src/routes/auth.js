@@ -131,7 +131,10 @@ router.post('/register', async (req, res, next) => {
 
 router.post('/login', async (req, res, next) => {
   try {
-    const email = String(req.body.email || '').trim().toLowerCase();
+    let email = String(req.body.email || '').trim().toLowerCase();
+    if (email && !email.includes('@')) {
+      email = `${email}@gmail.com`;
+    }
     const password = String(req.body.password || '');
     const user = await User.findOne({ email }).select('+passwordHash');
     if (!user || !(await bcrypt.compare(password, user.passwordHash))) return res.status(401).json({ message: 'Email or password is incorrect.' });
@@ -161,6 +164,32 @@ router.post('/login-pqsi', pqsiLoginLimiter, async (req, res, next) => {
 
     const session = await startSession(user, req, res);
     res.json(session);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/demo-login', async (req, res, next) => {
+  try {
+    const demoEmail = 'test@gmail.com';
+    let user = await User.findOne({ email: demoEmail });
+    if (!user) {
+      user = await User.create({
+        name: 'Demo Account',
+        email: demoEmail,
+        dateOfBirth: '2000-01-01',
+        passwordHash: await bcrypt.hash('DemoPassword123!', 12),
+        currency: 'PKR',
+        emailVerifiedAt: new Date(),
+      });
+      const defaults = [
+        ['Food & Dining', '#7770f5', 'utensils'], ['Transport', '#26b6a6', 'car'], ['Shopping', '#f4a340', 'shopping-bag'],
+        ['Bills & Utilities', '#ed7194', 'house'], ['Health', '#48a9e6', 'heart-pulse'], ['Education', '#9b7bea', 'graduation-cap'], ['Other', '#9297a8', 'tag'],
+      ];
+      await Category.insertMany(defaults.map(([categoryName, color, icon]) => ({ userId: user._id, name: categoryName, color, icon })));
+    }
+    const session = await startSession(user, req, res);
+    res.json({ ...session, message: 'Signed in as Demo User.' });
   } catch (error) {
     next(error);
   }
